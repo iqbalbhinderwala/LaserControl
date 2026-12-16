@@ -15,7 +15,7 @@ void ICACHE_FLASH_ATTR httpdPlatDisableTimeout( HttpdConnData *connData );
 void ICACHE_FLASH_ATTR httpdPlatLock( HttpdInstance *pInstance );
 void ICACHE_FLASH_ATTR httpdPlatUnlock( HttpdInstance *pInstance );
 
-HttpdPlatTimerHandle ICACHE_FLASH_ATTR httpdPlatTimerCreate( const char *name, int periodMs, int autoreload, void ( *callback )( void *arg ), void *ctx );
+HttpdPlatTimerHandle ICACHE_FLASH_ATTR httpdPlatTimerCreate( const char *name, int periodMs, int autoreload, void ( *callback )( HttpdPlatTimerHandle timer ), void *ctx );
 void ICACHE_FLASH_ATTR httpdPlatTimerStart( HttpdPlatTimerHandle timer );
 void ICACHE_FLASH_ATTR httpdPlatTimerStop( HttpdPlatTimerHandle timer );
 void ICACHE_FLASH_ATTR httpdPlatTimerDelete( HttpdPlatTimerHandle timer );

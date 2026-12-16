@@ -32,6 +32,7 @@ static const char *TAG = "leds";
 
 #include <string.h>        // memset()
 #include "driver/gpio.h"
+#include "esp_rom_gpio.h"
 #include "leds.h"
 
 
@@ -77,13 +78,13 @@ void ICACHE_FLASH_ATTR leds_init( void )
    led_config[ SYS_LED ].mode = LED_NONE;    // red led
    led_config[ INFO_LED ].mode = LED_NONE;   // green led
    memset( led_state, 0, sizeof( led_state ) );
-   gpio_pad_select_gpio(5);
+   esp_rom_gpio_pad_select_gpio(5);
    gpio_set_direction(5, GPIO_MODE_OUTPUT);
    gpio_set_level(5, 0);
 
 #ifdef SYS_LED_GPIO
    ESP_LOGD( TAG, "setup SYS_LED" );
-   gpio_pad_select_gpio( SYS_LED_GPIO );
+   esp_rom_gpio_pad_select_gpio( SYS_LED_GPIO );
    /* Set the GPIO as a push/pull output */
    gpio_set_direction( SYS_LED_GPIO, GPIO_MODE_OUTPUT );
    // gpio_set_level( SYS_LED_GPIO, 0 );
@@ -93,7 +94,7 @@ void ICACHE_FLASH_ATTR leds_init( void )
 
 #ifdef INFO_LED_GPIO
    ESP_LOGD( TAG, "setup INFO_LED" );
-   gpio_pad_select_gpio( INFO_LED_GPIO );
+   esp_rom_gpio_pad_select_gpio( INFO_LED_GPIO );
    /* Set the GPIO as a input */
    gpio_set_direction( INFO_LED_GPIO, GPIO_MODE_INPUT );
    // gpio_set_level( INFO_LED_GPIO, 0 );

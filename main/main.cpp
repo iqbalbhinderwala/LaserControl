@@ -18,7 +18,6 @@
 #include "ssd1306_lcd.h"
 #include "adc.h"
 #include "switchpulse.h"
-#include "soc\timer_group_struct.h"
 
 #include "globals.h"
 QueueHandle_t background_queue;

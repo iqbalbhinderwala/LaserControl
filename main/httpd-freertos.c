@@ -652,7 +652,7 @@ static PLAT_RETURN platHttpServerTask( void *pvParameters )
 // --------------------------------------------------------------------------
 
 
-HttpdPlatTimerHandle httpdPlatTimerCreate( const char *name, int periodMs, int autoreload, void ( *callback )( void *arg ), void *ctx )
+HttpdPlatTimerHandle httpdPlatTimerCreate( const char *name, int periodMs, int autoreload, void ( *callback )( HttpdPlatTimerHandle timer ), void *ctx )
 {
    HttpdPlatTimerHandle ret;
 #ifdef ESP_PLATFORM

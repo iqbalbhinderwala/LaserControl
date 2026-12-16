@@ -37,11 +37,11 @@ static const char* TAG = "app_wifi";
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
-#include "esp_event_loop.h"
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "esp_mac.h"
 #include "esp_wifi.h"
 #include "esp_wps.h"
-#include "tcpip_adapter.h"       // IP2STR, IPSTR
-#include "mdns.h"
 
 #include "esp.h"   // ICACHE_FLASH_ATTR
 #include "app_wifi.h"
@@ -58,7 +58,9 @@ static int wifiSaveNetworkId( char *ssid, char *password );
 static int wifiIsKnownNetwork( char *ssid, char *password );
 static int wifiScanNetworks( wifi_config_t *wifi_config );
 
-static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event );
+static void wifiEventHandlerCb( void *ctx, esp_event_base_t event_base, int32_t event_id, void *event_data );
+static esp_netif_t *sta_netif;
+static esp_netif_t *ap_netif;
 
 // --------------------------------------------------------------------------
 //
@@ -169,43 +171,62 @@ static const char* ICACHE_FLASH_ATTR mode2str( int mode )
 // | SYSTEM_EVENT_GOT_IP6             | system_event_got_ip6_t              | got_ip6            |
 // +----------------------------------+-------------------------------------+--------------------+
 
-static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event )
+static void wifiEventHandlerCb( void *ctx, esp_event_base_t event_base, int32_t event_id, void *event_data )
 {
-   switch( event->event_id )
+   if( event_base == IP_EVENT )
+   {
+      if( event_id == IP_EVENT_STA_GOT_IP )
+      {
+         ip_event_got_ip_t *got_ip = event_data;
+         ESP_LOGI( TAG, "Station IP:" IPSTR ", mask:" IPSTR ", gw:" IPSTR,
+                   IP2STR( &got_ip->ip_info.ip ),
+                   IP2STR( &got_ip->ip_info.netmask ),
+                   IP2STR( &got_ip->ip_info.gw ) );
+         xEventGroupSetBits( wifi_event_group, WIFI_STA_CONNECTED );
+      }
+      else if( event_id == IP_EVENT_STA_LOST_IP )
+      {
+         ESP_LOGI( TAG, "Station lost IP" );
+         xEventGroupClearBits( wifi_event_group, WIFI_STA_CONNECTED );
+      }
+      return;
+   }
+
+   switch( event_id )
    {
       // case SYSTEM_EVENT_WIFI_READY:             // ESP32 WiFi ready
 
-      case SYSTEM_EVENT_SCAN_DONE:              // ESP32 finish scanning AP
+      case WIFI_EVENT_SCAN_DONE:              // ESP32 finish scanning AP
       {
-         system_event_sta_scan_done_t *scan_done = &event->event_info.scan_done;
+         wifi_event_sta_scan_done_t *scan_done = event_data;
          ESP_LOGI( TAG, "SYSTEM_EVENT_SCAN_DONE, status:%d, number:%d scan_id:%d",  scan_done->status, scan_done->number, scan_done->scan_id );
 
          xEventGroupSetBits( wifi_event_group, WIFI_SCAN_DONE );
          break;
       }
-      case SYSTEM_EVENT_STA_START:              // ESP32 station start
+      case WIFI_EVENT_STA_START:              // ESP32 station start
       {
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_START" );
 
          const char *hostName;
-         ESP_ERROR_CHECK( tcpip_adapter_get_hostname( TCPIP_ADAPTER_IF_STA, &hostName ) );
+         ESP_ERROR_CHECK( esp_netif_get_hostname( sta_netif, &hostName ) );
          ESP_LOGD( TAG, "STA hostname: \"%s\"", hostName );
 
          ESP_ERROR_CHECK( esp_wifi_connect() );
          xEventGroupSetBits( wifi_event_group, WIFI_STA_STARTED );
          break;
       }
-      case SYSTEM_EVENT_STA_CONNECTED:          // ESP32 station connected to AP
+      case WIFI_EVENT_STA_CONNECTED:          // ESP32 station connected to AP
       {
          uint8_t mac[6];
-         esp_base_mac_addr_get(&mac);
-         system_event_sta_connected_t *connected = &event->event_info.connected;
-         ESP_LOGI( TAG, "SYSTEM_EVENT_STA_CONNECTED, ssid:\"%s\", devid:" MACSTR ", bssid:" MACSTR ", channel:%d, authmode:%d", \
-                   connected->ssid, MAC2STR(mac), MAC2STR( connected->bssid ), connected->channel, connected->authmode );
+         ESP_ERROR_CHECK( esp_base_mac_addr_get(mac) );
+         wifi_event_sta_connected_t *connected = event_data;
+         ESP_LOGI( TAG, "SYSTEM_EVENT_STA_CONNECTED, ssid:\"%.*s\", devid:" MACSTR ", bssid:" MACSTR ", channel:%d, authmode:%d", \
+                   connected->ssid_len, connected->ssid, MAC2STR(mac), MAC2STR( connected->bssid ), connected->channel, connected->authmode );
 
          break;
       }
-      case SYSTEM_EVENT_STA_DISCONNECTED:       // ESP32 station disconnected from AP
+      case WIFI_EVENT_STA_DISCONNECTED:       // ESP32 station disconnected from AP
       {
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_DISCONNECTED" );
          // This is a workaround as ESP32 WiFi libs don't currently auto-reassociate.
@@ -215,19 +236,7 @@ static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event )
          xEventGroupClearBits( wifi_event_group, WIFI_STA_CONNECTED );
          break;
       }
-      case SYSTEM_EVENT_STA_GOT_IP:             // ESP32 station got IP from connected AP
-      {
-         system_event_sta_got_ip_t *got_ip = &event->event_info.got_ip;
-
-         // cannot use ip4addr_ntoa() function, because it return for all parameter the a pointer to the same buffer
-         ESP_LOGI( TAG, "SYSTEM_EVENT_STA_GOT_IP, ip:" IPSTR ", mask:" IPSTR ", gw:" IPSTR,
-                   IP2STR( &got_ip->ip_info.ip ),
-                   IP2STR( &got_ip->ip_info.netmask ),
-                   IP2STR( &got_ip->ip_info.gw ) );
-         xEventGroupSetBits( wifi_event_group, WIFI_STA_CONNECTED );
-         break;
-      }
-      case SYSTEM_EVENT_STA_STOP:               // ESP32 station stop
+      case WIFI_EVENT_STA_STOP:               // ESP32 station stop
       {
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_STOP" );
 
@@ -236,20 +245,7 @@ static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event )
       }
       // case SYSTEM_EVENT_STA_AUTHMODE_CHANGE:    // the auth mode of AP connected by ESP32 station changed
 
-      case SYSTEM_EVENT_STA_LOST_IP:            // ESP32 station lost IP and the IP is reset to 0
-      {
-         system_event_sta_got_ip_t *got_ip = &event->event_info.got_ip;
-
-         // cannot use ip4addr_ntoa() function, because it return for all parameter the a pointer to the same buffer
-         ESP_LOGI( TAG, "SYSTEM_EVENT_STA_LOST_IP, ip:" IPSTR ", mask:" IPSTR ", gw:" IPSTR,
-                   IP2STR( &got_ip->ip_info.ip ),
-                   IP2STR( &got_ip->ip_info.netmask ),
-                   IP2STR( &got_ip->ip_info.gw ) );
-
-         xEventGroupClearBits( wifi_event_group, WIFI_STA_CONNECTED );
-         break;
-      }
-      case SYSTEM_EVENT_STA_WPS_ER_SUCCESS:
+      case WIFI_EVENT_STA_WPS_ER_SUCCESS:
          // point: the function esp_wifi_wps_start() only get ssid & password
          // so call the function esp_wifi_connect() here
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_WPS_ER_SUCCESS" );
@@ -257,49 +253,52 @@ static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event )
          ESP_ERROR_CHECK( esp_wifi_connect() );
          break;
 
-      case SYSTEM_EVENT_STA_WPS_ER_FAILED:
+      case WIFI_EVENT_STA_WPS_ER_FAILED:
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_WPS_ER_FAILED" );
          ESP_ERROR_CHECK( esp_wifi_wps_disable() );
          ESP_ERROR_CHECK( esp_wifi_wps_enable( &wps_config ) );
-         ESP_ERROR_CHECK( esp_wifi_wps_start( 0 ) );
+         ESP_ERROR_CHECK( esp_wifi_wps_start() );
          break;
 
-      case SYSTEM_EVENT_STA_WPS_ER_TIMEOUT:
+      case WIFI_EVENT_STA_WPS_ER_TIMEOUT:
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_WPS_ER_TIMEOUT" );
          ESP_ERROR_CHECK( esp_wifi_wps_disable() );
          ESP_ERROR_CHECK( esp_wifi_wps_enable( &wps_config ) );
-         ESP_ERROR_CHECK( esp_wifi_wps_start( 0 ) );
+         ESP_ERROR_CHECK( esp_wifi_wps_start() );
          break;
 
-      case SYSTEM_EVENT_STA_WPS_ER_PIN:
+      case WIFI_EVENT_STA_WPS_ER_PIN:
+      {
+         wifi_event_sta_wps_er_pin_t *pin = event_data;
          ESP_LOGI( TAG, "SYSTEM_EVENT_STA_WPS_ER_PIN" );
          // show the PIN code here
-         ESP_LOGI( TAG, "WPS_PIN = "PINSTR, PIN2STR( event->event_info.sta_er_pin.pin_code ) );
+         ESP_LOGI( TAG, "WPS_PIN = "PINSTR, PIN2STR( pin->pin_code ) );
          break;
+      }
 
-      case SYSTEM_EVENT_AP_START:               // ESP32 soft-AP start
+      case WIFI_EVENT_AP_START:               // ESP32 soft-AP start
       {
          ESP_LOGI( TAG, "SYSTEM_EVENT_AP_START" );
 
          const char *hostName;
-         ESP_ERROR_CHECK( tcpip_adapter_get_hostname( TCPIP_ADAPTER_IF_AP, &hostName ) );
+         ESP_ERROR_CHECK( esp_netif_get_hostname( ap_netif, &hostName ) );
          ESP_LOGD( TAG, "AP hostname:  \"%s\"", hostName );
 
          xEventGroupSetBits( wifi_event_group, WIFI_AP_STARTED );
          break;
       }
-      case SYSTEM_EVENT_AP_STACONNECTED:        // a station connected to ESP32 soft-AP
+      case WIFI_EVENT_AP_STACONNECTED:        // a station connected to ESP32 soft-AP
       {
-         system_event_ap_staconnected_t *staconnected = &event->event_info.sta_connected;
+         wifi_event_ap_staconnected_t *staconnected = event_data;
          ESP_LOGI( TAG, "SYSTEM_EVENT_AP_STACONNECTED, mac:" MACSTR ", aid:%d", \
                    MAC2STR( staconnected->mac ), staconnected->aid );
 
          xEventGroupSetBits( wifi_event_group, WIFI_AP_STACONNECTED );
          break;
       }
-      case SYSTEM_EVENT_AP_STADISCONNECTED:     // a station disconnected from ESP32 soft-AP
+      case WIFI_EVENT_AP_STADISCONNECTED:     // a station disconnected from ESP32 soft-AP
       {
-         system_event_ap_staconnected_t *staconnected = &event->event_info.sta_connected;
+         wifi_event_ap_stadisconnected_t *staconnected = event_data;
          ESP_LOGI( TAG, "SYSTEM_EVENT_AP_STADISCONNECTED, mac:" MACSTR ", aid:%d", \
                    MAC2STR( staconnected->mac ), staconnected->aid );
 
@@ -320,7 +319,6 @@ static esp_err_t wifiEventHandlerCb( void *ctx, system_event_t *event )
       default:
          break;
    }
-   return ESP_OK;
 }
 
 // --------------------------------------------------------------------------
@@ -345,8 +343,8 @@ bool wifiConnect( void )
       ESP_LOGD( TAG, "Disconnect ..." );
       xEventGroupClearBits( wifi_event_group, WIFI_STA_DISCONNECT );
       // get ip addr for msg after disconnected
-      tcpip_adapter_ip_info_t ipInfo;
-      tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_STA, &ipInfo );
+      esp_netif_ip_info_t ipInfo;
+      ESP_ERROR_CHECK( esp_netif_get_ip_info( sta_netif, &ipInfo ) );
       ESP_ERROR_CHECK( esp_wifi_disconnect() );
 
       // wait until wifi disconnects. From experiments, it seems to take about 150ms to disconnect
@@ -367,8 +365,8 @@ bool wifiConnect( void )
    evBits = xEventGroupWaitBits( wifi_event_group, WIFI_STA_CONNECTED | WIFI_STA_DISCONNECT, 0, 0, portMAX_DELAY );
    if( evBits & WIFI_STA_CONNECTED )
    {
-      tcpip_adapter_ip_info_t ipInfo;
-      tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_STA, &ipInfo );
+      esp_netif_ip_info_t ipInfo;
+      ESP_ERROR_CHECK( esp_netif_get_ip_info( sta_netif, &ipInfo ) );
       ESP_LOGD( TAG, "Connected "IPSTR, GOOD_IP2STR( ipInfo.ip.addr ) );
       rc = true;
    }
@@ -401,8 +399,8 @@ void wifiDisconnect( void )
    EventBits_t evBits;
 
    // get ip addr for msg after disconnected
-   tcpip_adapter_ip_info_t ipInfo;
-   tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_STA, &ipInfo );
+   esp_netif_ip_info_t ipInfo;
+   ESP_ERROR_CHECK( esp_netif_get_ip_info( sta_netif, &ipInfo ) );
 
    //disconnect only if it was connected to begin with!
    evBits = xEventGroupWaitBits( wifi_event_group, WIFI_STA_CONNECTED, 0, 0, 0 );
@@ -554,14 +552,20 @@ void wifiIinitialize( void )
    ESP_LOGD( TAG, "wifi initialize ..." );
 
    esp_log_level_set( "wifi", ESP_LOG_WARN );   // defalut seems to be ESP_LOG_INFO
-   esp_log_level_set( "tcpip_adapter", ESP_LOG_WARN );
+   esp_log_level_set( "esp_netif", ESP_LOG_WARN );
 
    // initialize the tcp stack
-   tcpip_adapter_init();
+   ESP_ERROR_CHECK( esp_netif_init() );
 
    // initialize the wifi event handler
    wifi_event_group = xEventGroupCreate();
-   ESP_ERROR_CHECK( esp_event_loop_init( wifiEventHandlerCb, NULL ) );
+   assert( wifi_event_group != NULL );
+   ESP_ERROR_CHECK( esp_event_loop_create_default() );
+   sta_netif = esp_netif_create_default_wifi_sta();
+   ap_netif = esp_netif_create_default_wifi_ap();
+   assert( sta_netif != NULL && ap_netif != NULL );
+   ESP_ERROR_CHECK( esp_event_handler_register( WIFI_EVENT, ESP_EVENT_ANY_ID, wifiEventHandlerCb, NULL ) );
+   ESP_ERROR_CHECK( esp_event_handler_register( IP_EVENT, ESP_EVENT_ANY_ID, wifiEventHandlerCb, NULL ) );
 
    // initialize wifi stack
    wifi_init_config_t wifi_init_config = WIFI_INIT_CONFIG_DEFAULT();
@@ -590,8 +594,8 @@ void wifiIinitialize( void )
 
    ESP_LOGI( TAG, "Connecting to \"%s\"", wifi_config.sta.ssid );
    xEventGroupWaitBits( wifi_event_group, WIFI_STA_CONNECTED, false, true, portMAX_DELAY );
-    tcpip_adapter_ip_info_t ipInfo;
-    tcpip_adapter_get_ip_info(TCPIP_ADAPTER_IF_STA, &ipInfo);
+    esp_netif_ip_info_t ipInfo;
+    ESP_ERROR_CHECK( esp_netif_get_ip_info(sta_netif, &ipInfo) );
     char temp[32]="";
     sprintf(temp, "IP:%d.%d.%d.%d", IP2STR(&ipInfo.ip));
      drawCharacters(0, 0, temp, 16,true);
@@ -645,8 +649,8 @@ void wifiShowStatus( void )
 
       if( mode & WIFI_MODE_AP )
       {
-         tcpip_adapter_ip_info_t ap_info;
-         tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_AP, &ap_info );
+         esp_netif_ip_info_t ap_info;
+         ESP_ERROR_CHECK( esp_netif_get_ip_info( ap_netif, &ap_info ) );
 
          ESP_LOGD( TAG, "Access Point TCP adapter configured with ip:" IPSTR ", mask:" IPSTR ", gw:" IPSTR"\r\n",
                    IP2STR( &ap_info.ip ),
@@ -662,8 +666,8 @@ void wifiShowStatus( void )
 
       if( mode & WIFI_MODE_STA )
       {
-         tcpip_adapter_ip_info_t sta_info;
-         tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_STA, &sta_info );
+         esp_netif_ip_info_t sta_info;
+         ESP_ERROR_CHECK( esp_netif_get_ip_info( sta_netif, &sta_info ) );
 
          ESP_LOGD( TAG, "Station TCP adapter configured with ip:" IPSTR ", mask:" IPSTR ", gw:" IPSTR"\r\n",
                    IP2STR( &sta_info.ip ),
@@ -710,7 +714,7 @@ void wifiStartWps( void )
    ESP_LOGI( TAG, "start wps..." );
 
    ESP_ERROR_CHECK( esp_wifi_wps_enable( &wps_config ) );
-   ESP_ERROR_CHECK( esp_wifi_wps_start( 0 ) );
+   ESP_ERROR_CHECK( esp_wifi_wps_start() );
 }
 
 // --------------------------------------------------------------------------

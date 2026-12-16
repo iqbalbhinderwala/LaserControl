@@ -6,7 +6,7 @@
 #include "driver/gpio.h"
 #include "sdkconfig.h"
 #include "driver/i2c.h"
-#include "driver/dac.h"
+#include "driver/dac_oneshot.h"
 
 #ifdef __cplusplus
 extern "C" {

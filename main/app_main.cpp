@@ -7,18 +7,18 @@ static const char* TAG = "WebServer";
 #include <stdio.h>
 #include <sys/time.h>               // struct timeval
 #include <byteswap.h>
-#include <rom/rtc.h>                // rtc_get_wakeup_cause()
 
 #include "freertos/FreeRTOS.h"      // xPortGetFreeHeapSize()
 #include "freertos/event_groups.h"
 
 #include "esp_heap_caps.h"          // heap_caps_get_largest_free_block(), heap_caps_get_minimum_free_size()
-#include "esp_clk.h"                // esp_clk_cpu_freq()
+#include "esp_chip_info.h"
+#include "esp_rom_sys.h"
 #include "nvs_flash.h"              // nvs_flash_init()
-#include "esp_spi_flash.h"          // spi_flash_get_chip_size()
+#include "esp_flash.h"
 #include "esp_system.h"
 #include "esp_wifi.h"
-#include "esp_event_loop.h"
+#include "esp_event.h"
 #include "lwip/api.h"
 #include "driver/spi_master.h"
 
@@ -51,12 +51,10 @@ static const char* TAG = "WebServer";
 // | Internal SRAM 2 | 0x3FFA_E000 | 0x3FFD_FFFF | 200 kB | Data, DMA          |
 // +-----------------+-------------+-------------+--------+---------------------+
 
-RESET_REASON reset_reason[2];
-WAKEUP_REASON wakeup_reason;
-
 static void printSystemInfo()
 {
    esp_chip_info_t chip_info;
+   uint32_t flash_size;
    struct timeval tv;
    /* Print chip information */
    esp_chip_info( &chip_info );
@@ -75,10 +73,11 @@ static void printSystemInfo()
    printf( "Num cores      = %d\r\n",  chip_info.cores );
    printf( "Features       = WiFi%s%s\r\n", ( chip_info.features & CHIP_FEATURE_BT ) ? "/BT"   : "",
                                             ( chip_info.features & CHIP_FEATURE_BLE ) ? "/BLE" : "" );
-   printf( "CPU freq       = %d MHz\r\n", esp_clk_cpu_freq() / 1000 / 1000 );
-   printf( "Flash size     = %dMB %s\r\n", spi_flash_get_chip_size() / ( 1024 * 1024 ),
+   ESP_ERROR_CHECK( esp_flash_get_size( NULL, &flash_size ) );
+   printf( "CPU freq       = %" PRIu32 " MHz\r\n", esp_rom_get_cpu_ticks_per_us() );
+   printf( "Flash size     = %" PRIu32 "MB %s\r\n", flash_size / ( 1024 * 1024 ),
                                            ( chip_info.features & CHIP_FEATURE_EMB_FLASH ) ? "embedded" : "external" );
-   printf( "Free heap size = %d bytes\r\n", esp_get_minimum_free_heap_size() );
+   printf( "Free heap size = %" PRIu32 " bytes\r\n", esp_get_minimum_free_heap_size() );
    printf( " ==== End System info ====\r\n" );
    printf( " -------------------------------------------\r\n\r\n" );
 }
@@ -87,9 +86,6 @@ void httpd_init(void)
 {
    // esp_log_level_set( "*", ESP_LOG_VERBOSE );
    // esp_log_level_set( TAG, ESP_LOG_DEBUG );
-   reset_reason[0] = rtc_get_reset_reason( 0 );
-   reset_reason[1] = rtc_get_reset_reason( 1 );
-   wakeup_reason   = rtc_get_wakeup_cause();
    printSystemInfo();
    ESP_LOGD( TAG, "Starting nvs_flash_init" );
    nvs_flash_init();

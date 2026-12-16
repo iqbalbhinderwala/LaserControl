@@ -1,4 +1,5 @@
 #include "ssd1306_lcd.h"
+#include "esp_rom_gpio.h"
 
 #define LCD_SCL_IO GPIO_NUM_15               /*!< gpio number for I2C master clock */
 #define LCD_SDA_IO GPIO_NUM_4               /*!< gpio number for I2C master data  */
@@ -29,7 +30,7 @@ void sendCommand(uint8_t command)
     i2c_master_write_byte(cmd, 0x80, ACK_CHECK_EN);
     i2c_master_write(cmd, &command, 1, ACK_CHECK_EN);
     i2c_master_stop(cmd);
-    i2c_master_cmd_begin(I2C_NUM_1, cmd, 1000 / portTICK_RATE_MS);
+    i2c_master_cmd_begin(I2C_NUM_1, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
     
     
@@ -62,7 +63,7 @@ void updateDisplay(uint8_t xStart,uint8_t yStart, uint8_t xEnd,  uint8_t yEnd, u
     i2c_master_write_byte(cmd, 0x40, ACK_CHECK_EN);
     i2c_master_write(cmd, buffer, bytes, ACK_CHECK_EN);
     i2c_master_stop(cmd);
-    i2c_master_cmd_begin(I2C_NUM_1, cmd, 1000 / portTICK_RATE_MS);
+    i2c_master_cmd_begin(I2C_NUM_1, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
 }
 void drawCharacters( uint8_t x,uint8_t y, const char* str, int len,bool redraw)
@@ -91,10 +92,10 @@ void drawCharacters( uint8_t x,uint8_t y, const char* str, int len,bool redraw)
 void initDisplay(void)
 {
 
-    gpio_pad_select_gpio(GPIO_NUM_16);
+    esp_rom_gpio_pad_select_gpio(GPIO_NUM_16);
     gpio_set_direction(GPIO_NUM_16, GPIO_MODE_OUTPUT);
     gpio_set_level(GPIO_NUM_16, 0);
-    i2c_config_t conf;
+    i2c_config_t conf = {};
     conf.mode = I2C_MODE_MASTER;
     conf.sda_io_num = LCD_SDA_IO;
     conf.sda_pullup_en = GPIO_PULLUP_ENABLE;

@@ -19,12 +19,15 @@
 
 
 bool adcInitialized = false;
+static dac_oneshot_handle_t dac1;
+static dac_oneshot_handle_t dac2;
+
 void initADC(void)
 {
     uint8_t data_wr[4];
     current_set = 0;
     dac_channel_1 = 0;
-    i2c_config_t conf;
+    i2c_config_t conf = {};
     conf.mode = I2C_MODE_MASTER;
     conf.sda_io_num = SDA_IO;
     conf.sda_pullup_en = GPIO_PULLUP_ENABLE;
@@ -50,7 +53,7 @@ void initADC(void)
     i2c_master_write_byte(cmd, (SLAVE_ADDRESS << 1) | WRITE_BIT, ACK_CHECK_EN);
     i2c_master_write(cmd, data_wr, 3, ACK_CHECK_EN);
     i2c_master_stop(cmd);
-    volatile esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_RATE_MS);
+    volatile esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
     
     if (ESP_OK != ret)
@@ -62,10 +65,12 @@ void initADC(void)
     {
         printf("I2C success\r\n");
     }
-    dac_output_enable(DAC_CHANNEL_1);
-    dac_output_enable(DAC_CHANNEL_2);
-    dac_output_voltage(DAC_CHANNEL_1, 0xff - (0 & 0xff));
-    dac_output_voltage(DAC_CHANNEL_2, (0 & 0xff));
+    dac_oneshot_config_t dac1_config = { .chan_id = DAC_CHAN_0 };
+    dac_oneshot_config_t dac2_config = { .chan_id = DAC_CHAN_1 };
+    ESP_ERROR_CHECK(dac_oneshot_new_channel(&dac1_config, &dac1));
+    ESP_ERROR_CHECK(dac_oneshot_new_channel(&dac2_config, &dac2));
+    ESP_ERROR_CHECK(dac_oneshot_output_voltage(dac1, 0xff));
+    ESP_ERROR_CHECK(dac_oneshot_output_voltage(dac2, 0));
     adcInitialized = true;
 }
 
@@ -81,8 +86,8 @@ void sampleADC(uint32_t inp)
     inpChannel[2] = SET_INP_2;
     inpChannel[3] = SET_INP_3;
     
-    dac_output_voltage(DAC_CHANNEL_1, dac_channel_1);
-    dac_output_voltage(DAC_CHANNEL_2, current_set);
+    ESP_ERROR_CHECK(dac_oneshot_output_voltage(dac1, dac_channel_1));
+    ESP_ERROR_CHECK(dac_oneshot_output_voltage(dac2, current_set));
     //set coversion register address
     data_wr[0] = 0x0;
     data_rd[0] = 1;
@@ -92,7 +97,7 @@ void sampleADC(uint32_t inp)
     i2c_master_write_byte(cmd, (SLAVE_ADDRESS << 1) | WRITE_BIT, ACK_CHECK_EN);
     i2c_master_write(cmd, data_wr, 1, ACK_CHECK_EN);
     i2c_master_stop(cmd);
-    volatile esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_RATE_MS);
+    volatile esp_err_t ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
     
     //read the conversion register
@@ -101,7 +106,7 @@ void sampleADC(uint32_t inp)
     i2c_master_write_byte(cmd, (SLAVE_ADDRESS << 1) | READ_BIT, ACK_CHECK_EN);
     i2c_master_read(cmd, data_rd, 2, ACK_VAL);
     i2c_master_stop(cmd);
-    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_RATE_MS);
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
 
     adc_channel[inp & 3] = ((int16_t)(data_rd[0] << 8 | data_rd[1])) / 16;
@@ -116,6 +121,6 @@ void sampleADC(uint32_t inp)
     i2c_master_write_byte(cmd, (SLAVE_ADDRESS << 1) | WRITE_BIT, ACK_CHECK_EN);
     i2c_master_write(cmd, data_wr, 3, ACK_CHECK_EN);
     i2c_master_stop(cmd);
-    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, 1000 / portTICK_RATE_MS);
+    ret = i2c_master_cmd_begin(I2C_NUM_0, cmd, pdMS_TO_TICKS(1000));
     i2c_cmd_link_delete(cmd);
 }

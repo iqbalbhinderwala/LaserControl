@@ -7,8 +7,7 @@
 #include "freertos/task.h"
 #include "freertos/queue.h"
 #include "driver/gpio.h"
-#include "driver/periph_ctrl.h"
-#include "driver/timer.h"
+#include "driver/gptimer.h"
 
 #define GPIO_OUTPUT_BUZZER  gpio_num_t::GPIO_NUM_12
 #define GPIO_INPUT_IO_R     gpio_num_t::GPIO_NUM_37
@@ -48,7 +47,7 @@ enum
     OFF
 };
 void initSwitchPulse(void);
-void startOneShotTimer(void);
+bool startOneShotTimer(void);
 void startRepeatTimer(void);
 void stopRepeatTimer(void);
 void ledON(void);

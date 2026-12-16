@@ -53,7 +53,7 @@ static const char *TAG = "captdns";
       #include "freertos/FreeRTOS.h"
       #include "freertos/task.h"
       #include "freertos/queue.h"
-      #include "tcpip_adapter.h"
+      #include "esp_netif.h"
    #else
       #include "FreeRTOS.h"
       #include "task.h"
@@ -265,7 +265,7 @@ static void ICACHE_FLASH_ATTR captdnsRecv( void* arg, char *pusrdata, unsigned s
 {
    struct espconn *conn = ( struct espconn * )arg;
 #else
-static int32 sock_fd;
+static int32_t sock_fd;
 
 static void ICACHE_FLASH_ATTR captdnsRecv( struct sockaddr_in *premote_addr, char *pusrdata, unsigned short length )
 {
@@ -340,16 +340,28 @@ static void ICACHE_FLASH_ATTR captdnsRecv( struct sockaddr_in *premote_addr, cha
          setn16( &rf->rdlength, 4 ); // IPv4 addr is 4 bytes;
          // Grab the current IP of the softap interface
 #ifdef ESP_PLATFORM
-         tcpip_adapter_ip_info_t info;
-         tcpip_adapter_get_ip_info( TCPIP_ADAPTER_IF_AP, &info );
+         esp_netif_ip_info_t info;
+         esp_netif_t *ap_netif = esp_netif_get_handle_from_ifkey( "WIFI_AP_DEF" );
+         if( ap_netif == NULL || esp_netif_get_ip_info( ap_netif, &info ) != ESP_OK )
+         {
+            ESP_LOGE( TAG, "Cannot get SoftAP IP address" );
+            goto finish;
+         }
 #else
          struct ip_info info;
          wifi_get_ip_info( SOFTAP_IF, &info );
 #endif
+#ifdef ESP_PLATFORM
+         *rend++ = esp_ip4_addr1( &info.ip );
+         *rend++ = esp_ip4_addr2( &info.ip );
+         *rend++ = esp_ip4_addr3( &info.ip );
+         *rend++ = esp_ip4_addr4( &info.ip );
+#else
          *rend++ = ip4_addr1( &info.ip );
          *rend++ = ip4_addr2( &info.ip );
          *rend++ = ip4_addr3( &info.ip );
          *rend++ = ip4_addr4( &info.ip );
+#endif
          setn16( &rhdr->ancount, ntohs( rhdr->ancount ) + 1 );   // increment ancount
          ESP_LOGD( TAG, "Added A rec to resp. Resp len is %d: ", ( rend - reply ) );
       }
@@ -430,16 +442,9 @@ static void captdnsTask( void *pvParameters )
    int32_t ret;
    struct sockaddr_in from;
    socklen_t fromlen;
-#ifdef ESP_PLATFORM
-   tcpip_adapter_ip_info_t ipconfig;
-#else
-   struct ip_info ipconfig;
-#endif
-
    int nNetTimeout = 10000; // 10 Sec
    char *udp_msg = ( char* )zalloc( DNS_LEN );
 
-   memset( &ipconfig, 0, sizeof( ipconfig ) );
    memset( &server_addr, 0, sizeof( server_addr ) );
    server_addr.sin_family = AF_INET;
    server_addr.sin_addr.s_addr = INADDR_ANY;
@@ -452,7 +457,7 @@ static void captdnsTask( void *pvParameters )
       if( sock_fd == -1 )
       {
          ESP_LOGE( TAG, "captdns_task failed to create sock!" );
-         vTaskDelay( 1000 / portTICK_RATE_MS );
+         vTaskDelay( pdMS_TO_TICKS( 1000 ) );
       }
    }
    while( sock_fd == -1 );
@@ -463,7 +468,7 @@ static void captdnsTask( void *pvParameters )
       if( ret != 0 )
       {
          ESP_LOGE( TAG, "captdns_task failed to bind sock!" );
-         vTaskDelay( 1000 / portTICK_RATE_MS );
+         vTaskDelay( pdMS_TO_TICKS( 1000 ) );
       }
    }
    while( ret != 0 );
