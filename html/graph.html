@@ -1,0 +1,85 @@
+﻿<!DOCTYPE html>
+
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="utf-8" />
+    <title>Laser control</title>
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Cache-Control" content="no-cache">
+    <meta http-equiv="Expires" content="Mon, 01 Jan 2007 00:00:00 GMT">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <script src="js/websocket.js"></script>
+    <!--<script src="js/jquery-2.1.1.js"></script>-->
+    <!--<script src="js/smoothie.js"></script>-->
+    <!--<script src="js/spin.js"></script>-->
+    <link rel="Stylesheet" href="css/common.css" />
+</head>
+
+<body>
+    <div id="TITLE">
+        <h1>Laser control!</h1>
+        <input type="submit" id="Power" position: relative;left name="Power" value="OFF">
+    </div>
+    <div>
+        <p>Current set:<span id="Current Setting"></span></p>
+        <p>Temperature:<span id="Temperature"></span></p>
+        <p>5VDC:<span id="V5VDC"></span></p>
+        <p>15VDC:<span id="V15VDC"></span></p>
+    </div>
+    <br />
+    <div>
+        <p id="ADC0">ADC0: 0</p>
+        <p id="ADC1">ADC1: 0</p>
+        <p id="ADC2">ADC2: 0</p>
+        <p id="ADC3">ADC3: 0</p>
+    </div>
+    <div class="slidecontainer">
+        <p>Peak Current Value: <span id="Peak_Current"></span></p>
+        <!--<input type="range" min="0" max="255" value="0" class="slider" id="Current">-->
+        <input type="number" value="0" id="Current" >
+    </div>
+    <br />
+    <div>
+        <h2>Pulse control</h2>
+        <div class="slidecontainer">
+            <p>Pulse width ms: <span id="Pulse_width_value"></span></p>
+            <!--<input type="range" min="25" max="10000" value="50" class="slider" id="Pulse_width">-->
+            <input type="number" value="100" id="Pulse_width">
+        </div>
+        <br />
+        <div class="slidecontainer">
+            <p>Pulse count: <span id="Pulse_count_value"></span></p>
+            <!--<input type="range" min="0" max="50" value="0" class="slider" id="Pulse_count">-->
+            <input type="number" value="0" id="Pulse_count">
+        </div>
+        <br />
+        <div class="slidecontainer">
+            <p>Pulse clock interval ms: <span id="Continuous_clock_value"></span></p>
+            <!--<input type="range" min="50" max="11000" value="1000" class="slider" id="Continuous_clock_rate">-->
+            <input type="number" value="110" id="Continuous_clock_rate">
+        </div>
+        <br />
+        <h2>Pulse type</h2>
+        <div>
+            <input type="radio" id="Pulsed" name="PulseControl" value="Pulsed" checked>
+            <label for="Pulsed">Manual single pulse</label>
+        </div>
+        <div>
+            <input type="radio" id="PulseTrain" name="PulseControl" value="Pulse train">
+            <label for="Pulse train">Manual trigger with external switch for pulse train</label>
+        </div>
+        <div>
+            <input type="radio" id="Manual" name="PulseControl" value="Manual">
+            <label for="Manual">Continuously ON</label>
+        </div>
+        <div>
+            <input type="radio" id="Clocked" name="PulseControl" value="Clocked">
+            <label for="Clocked">Continuously pulsed </label>
+        </div>
+        <div>
+            <input type="radio" id="External" name="PulseControl" value="External">
+            <label for="External">External "ON" trigger </label>
+        </div>
+    </div>
+</body>
+</html>

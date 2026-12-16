@@ -1,0 +1,31 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio 15
+VisualStudioVersion = 15.0.27703.2026
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{803FD0C6-D64E-4E16-9DC3-1DAEC859A3D2}") = "LaserControl", "LaserControl.vgdbproj", "{C3D70348-1DAA-4193-8445-78B3A2F8B519}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|VisualGDB = Debug|VisualGDB
+		MinSizeRel|VisualGDB = MinSizeRel|VisualGDB
+		Release|VisualGDB = Release|VisualGDB
+		RelWithDebInfo|VisualGDB = RelWithDebInfo|VisualGDB
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.Debug|VisualGDB.ActiveCfg = Debug|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.Debug|VisualGDB.Build.0 = Debug|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.MinSizeRel|VisualGDB.ActiveCfg = Release|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.MinSizeRel|VisualGDB.Build.0 = Release|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.Release|VisualGDB.ActiveCfg = Release|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.Release|VisualGDB.Build.0 = Release|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.RelWithDebInfo|VisualGDB.ActiveCfg = Release|VisualGDB
+		{C3D70348-1DAA-4193-8445-78B3A2F8B519}.RelWithDebInfo|VisualGDB.Build.0 = Release|VisualGDB
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {F7F21EBA-F588-4D16-A73C-282A963C76B2}
+	EndGlobalSection
+EndGlobal

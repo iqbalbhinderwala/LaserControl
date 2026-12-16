@@ -1,0 +1,83 @@
+
+.slidecontainer {
+    width: 30%; /* Width of the outside container */
+}
+
+/* The slider itself */
+.slider {
+    -webkit-appearance: none; /* Override default CSS styles */
+    appearance: none;
+    width: 100%; /* Full-width */
+    height: 25px; /* Specified height */
+    background: #d3d3d3; /* Grey background */
+    outline: none; /* Remove outline */
+    opacity: 0.7; /* Set transparency (for mouse-over effects on hover) */
+    -webkit-transition: .2s; /* 0.2 seconds transition on hover */
+    transition: opacity .2s;
+}
+
+    /* Mouse-over effects */
+    .slider:hover {
+        opacity: 1; /* Fully shown on mouse-over */
+    }
+
+    /* The slider handle (use -webkit- (Chrome, Opera, Safari, Edge) and -moz- (Firefox) to override default look) */
+    .slider::-webkit-slider-thumb {
+        -webkit-appearance: none; /* Override default look */
+        appearance: none;
+        width: 25px; /* Set a specific slider handle width */
+        height: 25px; /* Slider handle height */
+        background: #4CAF50; /* Green background */
+        cursor: pointer; /* Cursor on hover */
+    }
+
+    .slider::-moz-range-thumb {
+        width: 25px; /* Set a specific slider handle width */
+        height: 25px; /* Slider handle height */
+        background: #4CAF50; /* Green background */
+        cursor: pointer; /* Cursor on hover */
+    }
+
+@font-face {
+    font-family: WebManagementSymbols;
+    src: url(/fonts/MgmtMDL2.woff);
+}
+
+body {
+    font-family: "Segoe UI", Helvetica, sans-serif;
+    margin:0px;
+}
+
+#commonContent {
+    color:black;
+}
+
+#content {
+    position:fixed;
+    top:48px;
+    width: calc(100% - 222px);
+    height: calc(100% - 80px);
+    left: 190px;
+    padding-top:16px;
+    padding-left:32px;
+    overflow:auto;
+    z-index:5;
+}
+
+#content.fullscreen {
+    position:fixed;
+    top:48px;
+    left:0px;
+    width: 100%;
+    height: calc(100% - 48px);
+    overflow:auto;
+    z-index:5;
+}
+
+#Temperature {
+    width: 120px;
+}
+
+#Amps {
+    width: 120px;
+}

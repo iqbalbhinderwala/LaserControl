@@ -1,0 +1,26 @@
+{
+	"folders": [
+		{
+			"name": "191101-081550-espidf-blink",
+			"path": "C:\\Users\\iqbalb\\Documents\\PlatformIO\\Projects\\191101-081550-espidf-blink"
+		}
+	],
+	"settings": {
+		"files.associations": {
+			"freertos.h": "c",
+			"esp_log.h": "c",
+			"esp.h": "c",
+			"sha1.h": "c",
+			"esp_wifi.h": "c",
+			"stdio.h": "c",
+			"httpd.h": "c",
+			"linux.h": "c",
+			"platform.h": "c",
+			"sdkconfig.h": "c",
+			"httpdespfs.h": "c",
+			"espfs.h": "c",
+			"espfsformat.h": "c",
+			"espfs_image.h": "c"
+		}
+	}
+}
